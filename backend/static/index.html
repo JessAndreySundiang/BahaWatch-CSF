@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BahaWatch-CSF · Water-Level Monitoring Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 18px 36px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .topbar-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      text-align: right;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .pill::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill-online { background: #dcfce7; color: #166534; }
+    .pill-offline { background: #fee2e2; color: #991b1b; }
+    .pill-wait { background: #e2e8f0; color: #475569; }
+
+    .small { font-size: 0.82rem; }
+    .muted { color: var(--muted); }
+    .nowrap { white-space: nowrap; }
+    .hidden { display: none !important; }
+
+    .banner {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      min-width: 0;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .stage-NORMAL { background: #dcfce7; color: #166534; }
+    .stage-WATCH { background: #fef9c3; color: #854d0e; }
+    .stage-WARNING { background: #ffedd5; color: #9a3412; }
+    .stage-DANGER { background: #fee2e2; color: #991b1b; }
+    .stage-FAULT { background: #f3e8ff; color: #6b21a8; }
+    .stage-UNKNOWN { background: #e2e8f0; color: #475569; }
+
+    .level-value {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 4px 0 10px;
+      font-size: 4rem;
+      font-weight: 750;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .level-value .unit {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0;
+    }
+
+    .level-card p { margin: 6px 0 0; }
+
+    .rate-card .metric-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 4px 0 12px;
+    }
+
+    .label {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .metric {
+      margin: 0;
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric .unit {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .rate-card p { margin: 6px 0 0; }
+
+    .chart-card,
+    .table-card {
+      grid-column: 1 / -1;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 300px;
+    }
+
+    .chart-note {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    .empty-cell {
+      padding: 24px 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .incident-tag {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .incident-STAGE_ALERT { background: #ffedd5; color: #9a3412; }
+    .incident-SENSOR_FAULT { background: #f3e8ff; color: #6b21a8; }
+    .incident-SENSOR_FAULT_HIGH_WATER { background: #fee2e2; color: #991b1b; }
+    .incident-ANOMALY_SPIKE { background: #fef9c3; color: #854d0e; }
+    .incident-NODE_OFFLINE { background: #fee2e2; color: #991b1b; }
+    .incident-NODE_RECOVERED { background: #dcfce7; color: #166534; }
+
+    .alert-sent {
+      color: #166534;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .footer {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .topbar-right { align-items: flex-start; text-align: left; }
+      .level-value { font-size: 3.2rem; }
+      .chart-wrap { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <h1>BahaWatch-CSF</h1>
+        <p class="subtitle">Cloud Water-Level Monitoring &amp; Early Warning · City of San Fernando, Pampanga</p>
+      </div>
+      <div class="topbar-right">
+        <span id="node-badge" class="pill pill-wait">CONNECTING</span>
+        <span id="last-seen" class="muted small">Waiting for telemetry</span>
+      </div>
+    </header>
+
+    <div id="error-banner" class="banner hidden" role="alert">
+      Cannot reach the backend. Retrying every 5 seconds…
+    </div>
+
+    <main class="grid">
+      <section class="card level-card" aria-labelledby="level-heading">
+        <div class="card-head">
+          <h2 id="level-heading">Live water level</h2>
+          <span id="stage-badge" class="badge stage-UNKNOWN">NO DATA</span>
+        </div>
+        <div class="level-value">
+          <span id="depth-value">—</span><span class="unit">cm</span>
+        </div>
+        <p id="reading-note" class="muted small">Waiting for the first reading…</p>
+        <p id="reading-time" class="muted small"></p>
+      </section>
+
+      <section class="card rate-card" aria-labelledby="rate-heading">
+        <div class="card-head">
+          <h2 id="rate-heading">Rate of rise &amp; ETA</h2>
+        </div>
+        <div class="metric-row">
+          <div>
+            <p class="label">Rate of rise</p>
+            <p class="metric"><span id="rate-value">—</span> <span class="unit">cm/min</span></p>
+          </div>
+          <div>
+            <p class="label">ETA to next threshold</p>
+            <p class="metric"><span id="eta-value">—</span></p>
+          </div>
+        </div>
+        <p id="eta-note" class="muted small"></p>
+        <p id="threshold-note" class="muted small"></p>
+      </section>
+
+      <section class="card chart-card" aria-labelledby="chart-heading">
+        <div class="card-head">
+          <h2 id="chart-heading">Water-level trend</h2>
+          <span id="trend-count" class="muted small"></span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="trend-chart" role="img" aria-label="Water level trend chart"></canvas>
+          <p id="chart-note" class="chart-note">Loading chart…</p>
+        </div>
+      </section>
+
+      <section class="card table-card" aria-labelledby="incident-heading">
+        <div class="card-head">
+          <h2 id="incident-heading">Incident log</h2>
+          <span id="incident-count" class="muted small"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Message</th>
+                <th>Telegram</th>
+              </tr>
+            </thead>
+            <tbody id="incident-rows">
+              <tr><td colspan="4" class="empty-cell">Loading incidents…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Prototype for local water-level monitoring and short-term early warning only.
+      It does not predict typhoons or watershed flooding and does not replace PAGASA or CSFP CDRRMO advisories.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const POLL_MS = 5000;
+      const STAGES = ["NORMAL", "WATCH", "WARNING", "DANGER", "FAULT"];
+      const INCIDENT_TYPES = [
+        "STAGE_ALERT",
+        "SENSOR_FAULT",
+        "SENSOR_FAULT_HIGH_WATER",
+        "NODE_OFFLINE",
+        "NODE_RECOVERED",
+        "ANOMALY_SPIKE",
+      ];
+      const STAGE_COLORS = {
+        NORMAL: "#16a34a",
+        WATCH: "#ca8a04",
+        WARNING: "#ea580c",
+        DANGER: "#dc2626",
+        FAULT: "#9333ea",
+        UNKNOWN: "#475569",
+      };
+
+      const byId = (id) => document.getElementById(id);
+      let chart = null;
+      let pollInFlight = false;
+
+      function formatTime(iso, withDate) {
+        if (!iso) return "—";
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) return "—";
+        const options = withDate
+          ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }
+          : { hour: "2-digit", minute: "2-digit", second: "2-digit" };
+        return date.toLocaleString([], options);
+      }
+
+      function formatDuration(minutes) {
+        if (typeof minutes !== "number" || !Number.isFinite(minutes)) return "—";
+        if (minutes < 1) return "< 1 min";
+        if (minutes >= 60) {
+          const hours = Math.floor(minutes / 60);
+          const mins = Math.round(minutes % 60);
+          return mins > 0 ? hours + " h " + mins + " min" : hours + " h";
+        }
+        return "~" + Math.round(minutes) + " min";
+      }
+
+      function initChart() {
+        if (typeof Chart === "undefined") {
+          const note = byId("chart-note");
+          note.textContent = "Chart.js could not be loaded (no internet?). The numbers above are still live.";
+          note.classList.remove("hidden");
+          return;
+        }
+
+        chart = new Chart(byId("trend-chart"), {
+          type: "line",
+          data: {
+            labels: [],
+            datasets: [
+              {
+                label: "Water depth (cm)",
+                data: [],
+                borderColor: STAGE_COLORS.UNKNOWN,
+                backgroundColor: "rgba(100, 116, 139, 0.15)",
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                tension: 0.25,
+                fill: true,
+                spanGaps: true,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+              x: {
+                ticks: { maxTicksLimit: 8, maxRotation: 0, color: "#64748b" },
+                grid: { display: false },
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { color: "#64748b", precision: 0 },
+                grid: { color: "rgba(148, 163, 184, 0.25)" },
+                title: { display: true, text: "Depth (cm)", color: "#64748b" },
+              },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (context) => " " + Number(context.parsed.y).toFixed(1) + " cm",
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function renderStatus(status) {
+        const online = Boolean(status.online);
+        const nodeBadge = byId("node-badge");
+        nodeBadge.textContent = online ? "ONLINE" : "OFFLINE";
+        nodeBadge.className = "pill " + (online ? "pill-online" : "pill-offline");
+
+        byId("last-seen").textContent = status.last_seen_utc
+          ? "Last telemetry: " + formatTime(status.last_seen_utc, true)
+          : "No telemetry since backend start";
+
+        const stage = STAGES.includes(status.stage) ? status.stage : "UNKNOWN";
+        const stageBadge = byId("stage-badge");
+        stageBadge.textContent = status.stage ? stage : "NO DATA";
+        stageBadge.className = "badge stage-" + stage;
+
+        const hasReading = typeof status.water_depth_cm === "number";
+        byId("depth-value").textContent = hasReading ? status.water_depth_cm.toFixed(1) : "—";
+
+        if (!hasReading) {
+          byId("reading-note").textContent = "Waiting for the first reading…";
+          byId("reading-time").textContent = "";
+        } else {
+          byId("reading-time").textContent = "Reading time: " + formatTime(status.last_reading_utc, true);
+          if (status.sensor_ok === false) {
+            byId("reading-note").textContent = "Sensor fault reported — check the sensor and wiring.";
+          } else if (status.is_anomaly) {
+            byId("reading-note").textContent = "Suspected sensor spike held for one cycle — awaiting the next reading.";
+          } else {
+            byId("reading-note").textContent = "Sensor OK · node uptime " + status.uptime_sec + " s";
+          }
+        }
+
+        const rate = typeof status.rate_of_rise_cm_min === "number" ? status.rate_of_rise_cm_min : null;
+        byId("rate-value").textContent = rate === null ? "—" : (rate > 0 ? "+" : "") + rate.toFixed(1);
+
+        const eta = typeof status.eta_minutes === "number" ? status.eta_minutes : null;
+        byId("eta-value").textContent = formatDuration(eta);
+        if (eta !== null) {
+          byId("eta-note").textContent = "At the current rate of rise, if it stays steady.";
+        } else if (status.sensor_ok === false) {
+          byId("eta-note").textContent = "No ETA while the sensor reading is faulty.";
+        } else if (status.is_anomaly) {
+          byId("eta-note").textContent = "No ETA for an unconfirmed spike.";
+        } else if (rate === null) {
+          byId("eta-note").textContent = "";
+        } else {
+          byId("eta-note").textContent = "No ETA: not rising above 0.1 cm/min, or already past the highest threshold.";
+        }
+
+        if (status.thresholds) {
+          const t = status.thresholds;
+          byId("threshold-note").textContent =
+            "Thresholds: Watch ≥ " + t.watch_cm + " cm · Warning > " + t.warning_cm + " cm · " +
+            "Danger > " + t.danger_cm + " cm or ≥ " + t.rapid_rise_cm_min + " cm/min";
+        }
+      }
+
+      function renderChart(readings, stage) {
+        byId("trend-count").textContent =
+          readings.length === 0 ? "" : readings.length + (readings.length === 1 ? " reading" : " readings");
+        if (!chart) return;
+
+        chart.data.labels = readings.map((reading) => formatTime(reading.timestamp_utc, false));
+        chart.data.datasets[0].data = readings.map((reading) => reading.water_depth_cm);
+        const key = STAGES.includes(stage) ? stage : "UNKNOWN";
+        chart.data.datasets[0].borderColor = STAGE_COLORS[key];
+        chart.update();
+
+        const note = byId("chart-note");
+        if (readings.length === 0) {
+          note.textContent = "No readings yet — waiting for telemetry.";
+          note.classList.remove("hidden");
+        } else {
+          note.classList.add("hidden");
+        }
+      }
+
+      function renderIncidents(incidents) {
+        const tbody = byId("incident-rows");
+        tbody.textContent = "";
+        byId("incident-count").textContent = incidents.length === 0 ? "" : incidents.length + " shown";
+
+        if (incidents.length === 0) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 4;
+          cell.className = "empty-cell";
+          cell.textContent = "No incidents recorded yet.";
+          row.appendChild(cell);
+          tbody.appendChild(row);
+          return;
+        }
+
+        for (const incident of incidents) {
+          const row = document.createElement("tr");
+
+          const timeCell = document.createElement("td");
+          timeCell.className = "nowrap muted";
+          timeCell.textContent = formatTime(incident.timestamp_utc, true);
+
+          const typeCell = document.createElement("td");
+          const tag = document.createElement("span");
+          const type = INCIDENT_TYPES.includes(incident.incident_type) ? incident.incident_type : "UNKNOWN";
+          tag.className = "incident-tag incident-" + type;
+          tag.textContent = typeof incident.incident_type === "string" ? incident.incident_type : "UNKNOWN";
+          typeCell.appendChild(tag);
+
+          const messageCell = document.createElement("td");
+          messageCell.textContent = typeof incident.message === "string" ? incident.message : "";
+
+          const alertCell = document.createElement("td");
+          alertCell.className = incident.alert_sent ? "alert-sent" : "muted";
+          alertCell.textContent = incident.alert_sent ? "Sent" : "Not sent";
+
+          row.appendChild(timeCell);
+          row.appendChild(typeCell);
+          row.appendChild(messageCell);
+          row.appendChild(alertCell);
+          tbody.appendChild(row);
+        }
+      }
+
+      async function fetchJson(url) {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error(url + " returned HTTP " + response.status);
+        return response.json();
+      }
+
+      async function refresh() {
+        if (pollInFlight) return;
+        pollInFlight = true;
+        try {
+          const [status, readingsPayload, incidentsPayload] = await Promise.all([
+            fetchJson("/api/v1/status"),
+            fetchJson("/api/v1/readings?limit=100"),
+            fetchJson("/api/v1/incidents?limit=30"),
+          ]);
+          byId("error-banner").classList.add("hidden");
+          renderStatus(status);
+          renderChart(
+            Array.isArray(readingsPayload.readings) ? readingsPayload.readings : [],
+            status.stage
+          );
+          renderIncidents(
+            Array.isArray(incidentsPayload.incidents) ? incidentsPayload.incidents : []
+          );
+        } catch (error) {
+          byId("error-banner").classList.remove("hidden");
+          console.error("Dashboard refresh failed:", error);
+        } finally {
+          pollInFlight = false;
+        }
+      }
+
+      initChart();
+      refresh();
+      window.setInterval(refresh, POLL_MS);
+    })();
+  </script>
+</body>
+</html>

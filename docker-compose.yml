@@ -1,0 +1,36 @@
+# BahaWatch-CSF - single-service deployment.
+# Values come from .env when present (Compose reads .env automatically);
+# the defaults below match .env.example.
+#
+# On a Linux host, make the bind-mounted data folder writable by the
+# container's non-root user (uid 10001) before the first start:
+#   mkdir -p data && sudo chown -R 10001:10001 data
+services:
+  bahawatch:
+    build: .
+    image: bahawatch-csf:latest
+    container_name: bahawatch-csf
+    ports:
+      - "8000:8000"
+    environment:
+      API_KEY: ${API_KEY:-change-me}
+      DB_PATH: ${DB_PATH:-data/bahawatch.db}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      WATCH_CM: ${WATCH_CM:-10}
+      WARNING_CM: ${WARNING_CM:-50}
+      DANGER_CM: ${DANGER_CM:-150}
+      RAPID_RISE_CM_MIN: ${RAPID_RISE_CM_MIN:-5.0}
+      MAX_STEP_JUMP_CM: ${MAX_STEP_JUMP_CM:-35.0}
+      HEARTBEAT_TIMEOUT_SEC: ${HEARTBEAT_TIMEOUT_SEC:-90}
+      WATCHER_POLL_SEC: ${WATCHER_POLL_SEC:-15}
+      ALERT_COOLDOWN_SEC: ${ALERT_COOLDOWN_SEC:-120}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

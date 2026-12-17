@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "author": "BahaWatch-CSF",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": 20,
+      "left": 200,
+      "attrs": { "distance": "195" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-green",
+      "top": 10,
+      "left": 380,
+      "attrs": { "color": "green", "label": "GREEN D25" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-yellow",
+      "top": 80,
+      "left": 380,
+      "attrs": { "color": "yellow", "label": "YELLOW D26" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-red",
+      "top": 150,
+      "left": 380,
+      "attrs": { "color": "red", "label": "RED D27" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer1",
+      "top": 230,
+      "left": 390,
+      "attrs": { "volume": "0.2" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+
+    [ "ultrasonic1:VCC", "esp:VIN", "red", [] ],
+    [ "ultrasonic1:TRIG", "esp:D5", "green", [] ],
+    [ "ultrasonic1:ECHO", "esp:D18", "orange", [] ],
+    [ "ultrasonic1:GND", "esp:GND.2", "black", [] ],
+
+    [ "led-green:A", "esp:D25", "green", [] ],
+    [ "led-green:C", "esp:GND.1", "black", [] ],
+    [ "led-yellow:A", "esp:D26", "yellow", [] ],
+    [ "led-yellow:C", "esp:GND.1", "black", [] ],
+    [ "led-red:A", "esp:D27", "red", [] ],
+    [ "led-red:C", "esp:GND.1", "black", [] ],
+
+    [ "buzzer1:2", "esp:D14", "purple", [] ],
+    [ "buzzer1:1", "esp:GND.2", "black", [] ]
+  ]
+}

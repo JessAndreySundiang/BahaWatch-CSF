@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "author": "BahaWatch-CSF",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": -65.7,
+      "left": 226.3,
+      "attrs": { "distance": "195" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r-echo",
+      "top": 130,
+      "left": 220,
+      "attrs": { "value": "1000" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r-gnd",
+      "top": 200,
+      "left": 250,
+      "rotate": 90,
+      "attrs": { "value": "2000" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-green",
+      "top": -20,
+      "left": -250,
+      "attrs": { "color": "green", "label": "GREEN D25" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-yellow",
+      "top": 70,
+      "left": -250,
+      "attrs": { "color": "yellow", "label": "YELLOW D26" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led-red",
+      "top": 160,
+      "left": -250,
+      "attrs": { "color": "red", "label": "RED D27" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r-green",
+      "top": 20,
+      "left": -160,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r-yellow",
+      "top": 110,
+      "left": -160,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r-red",
+      "top": 200,
+      "left": -160,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer1",
+      "top": 260,
+      "left": -240,
+      "attrs": { "volume": "1.0" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t1",
+      "top": -100,
+      "left": 180,
+      "attrs": { "text": "Ultrasonic sensor (JSN-SR04T on the real build)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t2",
+      "top": 250,
+      "left": 210,
+      "attrs": { "text": "ECHO divider: 1k + 2k (5V to 3.3V)" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t3",
+      "top": -70,
+      "left": -270,
+      "attrs": { "text": "Alarm LEDs (220 ohm each) and passive buzzer" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "ultrasonic1:VCC", "esp:VIN", "red", [ "v110", "*" ] ],
+    [ "ultrasonic1:TRIG", "esp:D5", "green", [ "v30", "*" ] ],
+    [ "ultrasonic1:ECHO", "r-echo:1", "orange", [ "v60", "*" ] ],
+    [ "ultrasonic1:GND", "esp:GND.1", "black", [ "v45", "*" ] ],
+    [ "r-echo:2", "esp:D18", "orange", [] ],
+    [ "r-echo:2", "r-gnd:1", "orange", [] ],
+    [ "r-gnd:2", "esp:GND.1", "black", [] ],
+    [ "esp:D25", "r-green:2", "green", [] ],
+    [ "r-green:1", "led-green:A", "green", [] ],
+    [ "esp:D26", "r-yellow:2", "gold", [] ],
+    [ "r-yellow:1", "led-yellow:A", "gold", [] ],
+    [ "esp:D27", "r-red:2", "red", [] ],
+    [ "r-red:1", "led-red:A", "red", [] ],
+    [ "led-green:C", "esp:GND.2", "black", [] ],
+    [ "led-yellow:C", "esp:GND.2", "black", [] ],
+    [ "led-red:C", "esp:GND.2", "black", [] ],
+    [ "buzzer1:2", "esp:D14", "purple", [] ],
+    [ "buzzer1:1", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
