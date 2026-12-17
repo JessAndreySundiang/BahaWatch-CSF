@@ -73,8 +73,10 @@ class HeartbeatMonitor:
     """Detect telemetry silence and log NODE_OFFLINE / NODE_RECOVERED once.
 
     Silence is measured from process start or the last authorised telemetry
-    POST. An asyncio.Lock makes the offline/recovered transitions atomic, so a
-    ping arriving at the same moment as a watcher check cannot double-log.
+    POST. Before the first authorised POST the node is WAITING (not ONLINE);
+    if silence exceeds the timeout it becomes OFFLINE and logs NODE_OFFLINE.
+    An asyncio.Lock makes the offline/recovered transitions atomic, so a ping
+    arriving at the same moment as a watcher check cannot double-log.
     """
 
     def __init__(
@@ -84,17 +86,23 @@ class HeartbeatMonitor:
         self.poll_sec = max(0.05, float(poll_sec))
         self.alerts = alerts
         self.offline = False
+        self.has_seen = False
         self.last_seen_monotonic = time.monotonic()
         self.last_seen_utc: str | None = None
         self._lock = asyncio.Lock()
 
     @property
     def node_status(self) -> str:
-        return "OFFLINE" if self.offline else "ONLINE"
+        if self.offline:
+            return "OFFLINE"
+        if not self.has_seen:
+            return "WAITING"
+        return "ONLINE"
 
     async def record_ping(self) -> None:
         """Called on every authorised telemetry POST; logs NODE_RECOVERED once."""
         async with self._lock:
+            self.has_seen = True
             self.last_seen_monotonic = time.monotonic()
             self.last_seen_utc = db.utc_now_iso()
             if not self.offline:
@@ -289,7 +297,7 @@ async def get_status(request: Request) -> dict[str, Any]:
     heartbeat: HeartbeatMonitor = request.app.state.heartbeat
 
     base: dict[str, Any] = {
-        "online": not heartbeat.offline,
+        "online": heartbeat.node_status == "ONLINE",
         "node_status": heartbeat.node_status,
         "last_seen_utc": heartbeat.last_seen_utc,
         "thresholds": _thresholds_dict(detector.thresholds),

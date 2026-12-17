@@ -3,206 +3,543 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BahaWatch-CSF · Water-Level Monitoring Dashboard</title>
+  <meta name="color-scheme" content="light">
+  <title>BahaWatch-CSF · Water-Level Monitoring</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5f8a'/%3E%3Cpath d='M5 20c4-5 8-5 11 0s7 5 11 0v5H5z' fill='%23fff'/%3E%3C/svg%3E">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --radius: 14px;
+      --bg: #f2f4f7;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d9e0e8;
+      --border-strong: #c2ccd8;
+      --text: #0f172a;
+      --muted: #5b6573;
+      --accent: #0b5f8a;
+      --ok: #0f7a4d;
+      --ok-bg: #eaf5ef;
+      --ok-border: #b7dcc8;
+      --watch: #9a6700;
+      --watch-bg: #fbf3df;
+      --watch-border: #e5cf97;
+      --warning: #b54708;
+      --warning-bg: #fdf0e6;
+      --warning-border: #efc6a3;
+      --danger: #b42318;
+      --danger-bg: #fceceb;
+      --danger-border: #efb9b4;
+      --fault: #6941c6;
+      --fault-bg: #f2eefb;
+      --fault-border: #d5c7ef;
+      --radius: 8px;
+      --radius-sm: 6px;
     }
 
     * { box-sizing: border-box; }
 
+    [hidden],
+    .hidden { display: none !important; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
     body {
       margin: 0;
       background: var(--bg);
-      color: var(--ink);
+      color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
 
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 10;
+      padding: 8px 12px;
+      background: var(--text);
+      color: #ffffff;
+      border-radius: 0 0 6px 0;
+      font-size: 0.8rem;
+      text-decoration: none;
+    }
+
+    .skip-link:focus { left: 0; }
+
     .page {
-      max-width: 1180px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 24px 18px 36px;
+      padding: 20px 20px 32px;
     }
 
     .topbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 16px;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--accent);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
     }
 
     .topbar h1 {
-      margin: 0;
-      font-size: 1.6rem;
+      margin: 3px 0 2px;
+      font-size: 1.35rem;
+      line-height: 1.2;
       letter-spacing: -0.02em;
     }
 
     .subtitle {
-      margin: 4px 0 0;
+      margin: 0;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.78rem;
     }
 
-    .topbar-right {
+    .topbar-meta {
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 4px;
-      text-align: right;
+      gap: 6px;
     }
 
-    .pill {
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .meta-text {
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .meta-text.meta-warn { color: var(--watch); font-weight: 600; }
+    .meta-text.meta-danger { color: var(--danger); font-weight: 600; }
+
+    .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
+      gap: 6px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
     }
 
-    .pill::before {
+    .status-pill::before {
       content: "";
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: currentColor;
     }
 
-    .pill-online { background: #dcfce7; color: #166534; }
-    .pill-offline { background: #fee2e2; color: #991b1b; }
-    .pill-wait { background: #e2e8f0; color: #475569; }
+    .status-online { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+    .status-offline { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
+    .status-waiting { color: var(--watch); background: var(--watch-bg); border-color: var(--watch-border); }
 
-    .small { font-size: 0.82rem; }
-    .muted { color: var(--muted); }
-    .nowrap { white-space: nowrap; }
-    .hidden { display: none !important; }
-
-    .banner {
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-      padding: 10px 14px;
-      border-radius: 10px;
-      margin-bottom: 16px;
-      font-size: 0.9rem;
+    .btn {
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
     }
 
-    .grid {
+    .btn:hover { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.6; cursor: default; }
+
+    .error-banner {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--danger-border);
+      border-left: 4px solid var(--danger);
+      border-radius: var(--radius-sm);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+
+    .error-banner strong { font-weight: 700; }
+
+    .alarm-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .alarm-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .alarm-stage {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.65);
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      line-height: 1.3;
+    }
+
+    .alarm-text {
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .alarm-meta {
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.35;
+      text-align: right;
+    }
+
+    .alarm-normal { background: var(--ok-bg); border-color: var(--ok-border); border-left-color: var(--ok); }
+    .alarm-normal .alarm-stage { color: var(--ok); }
+
+    .alarm-watch { background: var(--watch-bg); border-color: var(--watch-border); border-left-color: var(--watch); }
+    .alarm-watch .alarm-stage { color: var(--watch); }
+
+    .alarm-warning { background: var(--warning-bg); border-color: var(--warning-border); border-left-color: var(--warning); }
+    .alarm-warning .alarm-stage { color: var(--warning); }
+
+    .alarm-danger { background: var(--danger-bg); border-color: var(--danger-border); border-left-color: var(--danger); }
+    .alarm-danger .alarm-stage { color: var(--danger); }
+
+    .alarm-fault { background: var(--fault-bg); border-color: var(--fault-border); border-left-color: var(--fault); }
+    .alarm-fault .alarm-stage { color: var(--fault); }
+
+    .alarm-no-data,
+    .alarm-unknown { background: var(--surface-alt); border-color: var(--border); border-left-color: var(--muted); }
+    .alarm-no-data .alarm-stage,
+    .alarm-unknown .alarm-stage { color: var(--muted); }
+
+    .dashboard {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
 
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
     .card {
-      background: var(--card);
+      min-width: 0;
+      padding: 16px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px 20px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-      min-width: 0;
+      background: var(--surface);
+    }
+
+    .kpi-card {
+      display: flex;
+      flex-direction: column;
     }
 
     .card-head {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
-    .card h2 {
+    .card-title {
       margin: 0;
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
       color: var(--muted);
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
     }
 
-    .stage-NORMAL { background: #dcfce7; color: #166534; }
-    .stage-WATCH { background: #fef9c3; color: #854d0e; }
-    .stage-WARNING { background: #ffedd5; color: #9a3412; }
-    .stage-DANGER { background: #fee2e2; color: #991b1b; }
-    .stage-FAULT { background: #f3e8ff; color: #6b21a8; }
-    .stage-UNKNOWN { background: #e2e8f0; color: #475569; }
-
-    .level-value {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      margin: 4px 0 10px;
-      font-size: 4rem;
-      font-weight: 750;
-      line-height: 1;
-      letter-spacing: -0.04em;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .level-value .unit {
-      font-size: 1.1rem;
-      font-weight: 600;
+    .card-subtitle {
+      margin: 3px 0 0;
       color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .card-meta {
+      color: var(--muted);
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+      padding: 4px 7px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .stage-normal,
+    .trend-fall,
+    .quality-verified { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+
+    .stage-watch,
+    .quality-held,
+    .trend-rise { color: var(--watch); background: var(--watch-bg); border-color: var(--watch-border); }
+
+    .stage-warning { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
+
+    .stage-danger,
+    .trend-danger,
+    .quality-fault { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
+
+    .stage-fault { color: var(--fault); background: var(--fault-bg); border-color: var(--fault-border); }
+
+    .stage-unknown,
+    .stage-no-data,
+    .trend-flat,
+    .trend-nodata,
+    .quality-unknown,
+    .quality-nodata { color: var(--muted); background: var(--surface-alt); border-color: var(--border); }
+
+    .kpi-value {
+      margin: 2px 0 0;
+      color: var(--text);
+      font-size: 2.5rem;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+
+    .kpi-unit {
+      margin-left: 6px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
       letter-spacing: 0;
     }
 
-    .level-card p { margin: 6px 0 0; }
-
-    .rate-card .metric-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin: 4px 0 12px;
-    }
-
-    .label {
-      margin: 0 0 4px;
-      color: var(--muted);
-      font-size: 0.8rem;
-    }
-
-    .metric {
-      margin: 0;
-      font-size: 1.75rem;
+    .kpi-secondary {
+      margin: 9px 0 0;
+      color: var(--text);
+      font-size: 1.05rem;
       font-weight: 700;
-      line-height: 1.15;
-      font-variant-numeric: tabular-nums;
     }
 
-    .metric .unit {
-      font-size: 0.85rem;
-      font-weight: 500;
+    .kpi-note {
+      margin: 8px 0 0;
       color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.45;
     }
 
-    .rate-card p { margin: 6px 0 0; }
-
-    .chart-card,
-    .table-card {
-      grid-column: 1 / -1;
+    .kpi-fine {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.4;
     }
+
+    .gauge { margin-top: 14px; }
+
+    .gauge-track {
+      position: relative;
+      height: 10px;
+    }
+
+    .gauge-zones {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 3px;
+      background: #e8edf2;
+    }
+
+    .gauge-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+    }
+
+    .zone-normal { background: #bfe3cf; }
+    .zone-watch { background: #efd48a; }
+    .zone-warning { background: #f0ae78; }
+    .zone-danger { background: #eda59f; }
+
+    .gauge-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      z-index: 2;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--text);
+      transform: translateX(-50%);
+    }
+
+    .gauge-marker::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text);
+      transform: translateX(-50%);
+    }
+
+    .gauge-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 12px;
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .gauge-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      display: inline-block;
+      flex: 0 0 auto;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    .swatch-normal { background: #bfe3cf; }
+    .swatch-watch { background: #efd48a; }
+    .swatch-warning { background: #f0ae78; }
+    .swatch-danger { background: #eda59f; }
+
+    .health-list {
+      display: grid;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+    }
+
+    .health-list > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid #eef2f6;
+    }
+
+    .health-list > div:last-child { border-bottom: none; }
+
+    .health-list dt {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .health-list dd {
+      margin: 0;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .state-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .state-text::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .state-online { color: var(--ok); }
+    .state-offline { color: var(--danger); }
+    .state-waiting { color: var(--muted); }
+    .state-fault { color: var(--danger); }
 
     .chart-wrap {
       position: relative;
-      height: 300px;
+      height: 320px;
+      margin-top: 4px;
     }
 
     .chart-note {
@@ -213,158 +550,249 @@
       justify-content: center;
       margin: 0;
       padding: 12px;
-      text-align: center;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.82rem;
+      text-align: center;
       pointer-events: none;
     }
 
-    .table-wrap { overflow-x: auto; }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .chart-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 0 -2px;
+    }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.8rem;
     }
 
     th {
-      text-align: left;
       padding: 8px 10px;
       border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
       color: var(--muted);
-      font-size: 0.74rem;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: left;
       text-transform: uppercase;
-      letter-spacing: 0.07em;
       white-space: nowrap;
     }
 
     td {
-      padding: 10px;
-      border-bottom: 1px solid #f1f5f9;
+      padding: 9px 10px;
+      border-bottom: 1px solid #edf1f5;
       vertical-align: top;
     }
 
     tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fafbfc; }
+
+    .cell-time {
+      color: var(--muted);
+      font-size: 0.74rem;
+      white-space: nowrap;
+    }
+
+    .event-cell {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .event-dot {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      margin-top: 5px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .event-label { font-weight: 600; }
+
+    .type-stage { background: var(--warning); }
+    .type-fault { background: var(--fault); }
+    .type-highwater,
+    .type-offline { background: var(--danger); }
+    .type-recovered { background: var(--ok); }
+    .type-anomaly { background: var(--watch); }
+    .type-unknown { background: var(--muted); }
+
+    .alert-sent { color: var(--ok); font-weight: 600; white-space: nowrap; }
+    .alert-log,
+    .alert-none { color: var(--muted); white-space: nowrap; }
 
     .empty-cell {
-      padding: 24px 10px;
-      text-align: center;
+      padding: 20px 10px;
       color: var(--muted);
-    }
-
-    .incident-tag {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: #e2e8f0;
-      color: #334155;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
-    }
-
-    .incident-STAGE_ALERT { background: #ffedd5; color: #9a3412; }
-    .incident-SENSOR_FAULT { background: #f3e8ff; color: #6b21a8; }
-    .incident-SENSOR_FAULT_HIGH_WATER { background: #fee2e2; color: #991b1b; }
-    .incident-ANOMALY_SPIKE { background: #fef9c3; color: #854d0e; }
-    .incident-NODE_OFFLINE { background: #fee2e2; color: #991b1b; }
-    .incident-NODE_RECOVERED { background: #dcfce7; color: #166534; }
-
-    .alert-sent {
-      color: #166534;
-      font-weight: 600;
-      white-space: nowrap;
+      text-align: center;
     }
 
     .footer {
-      margin-top: 22px;
+      margin-top: 20px;
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       line-height: 1.5;
-      text-align: center;
     }
 
-    @media (max-width: 760px) {
-      .grid { grid-template-columns: 1fr; }
-      .topbar-right { align-items: flex-start; text-align: left; }
-      .level-value { font-size: 3.2rem; }
+    .footer p { margin: 0 0 5px; }
+    .footer p:last-child { margin-bottom: 0; }
+    .footer-meta { color: #6b7684; }
+
+    @media (max-width: 720px) {
+      .page { padding: 14px 12px 24px; }
+      .topbar-meta { align-items: flex-start; }
+      .meta-row { justify-content: flex-start; }
+      .alarm-meta { text-align: left; }
+      .kpi-value { font-size: 2.15rem; }
       .chart-wrap { height: 240px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto !important; }
     }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+
   <div class="page">
     <header class="topbar">
-      <div>
-        <h1>BahaWatch-CSF</h1>
-        <p class="subtitle">Cloud Water-Level Monitoring &amp; Early Warning · City of San Fernando, Pampanga</p>
+      <div class="brand">
+        <p class="eyebrow">BahaWatch-CSF · Prototype</p>
+        <h1>Water-Level Monitoring</h1>
+        <p class="subtitle">Selected Flood-Prone Establishment · City of San Fernando, Pampanga</p>
       </div>
-      <div class="topbar-right">
-        <span id="node-badge" class="pill pill-wait">CONNECTING</span>
-        <span id="last-seen" class="muted small">Waiting for telemetry</span>
+      <div class="topbar-meta">
+        <div class="meta-row">
+          <span id="node-badge" class="status-pill status-waiting" role="status" aria-live="polite">WAITING</span>
+          <span id="last-packet" class="meta-text">No packet yet</span>
+        </div>
+        <div class="meta-row">
+          <span id="updated-at" class="meta-text">Not refreshed yet</span>
+          <button id="refresh-btn" class="btn" type="button" aria-label="Refresh dashboard now">Refresh</button>
+        </div>
       </div>
     </header>
 
-    <div id="error-banner" class="banner hidden" role="alert">
-      Cannot reach the backend. Retrying every 5 seconds…
+    <div id="error-banner" class="error-banner hidden" role="alert">
+      <strong>Backend unreachable.</strong> <span id="error-detail">Retrying every 5 seconds.</span>
     </div>
 
-    <main class="grid">
-      <section class="card level-card" aria-labelledby="level-heading">
-        <div class="card-head">
-          <h2 id="level-heading">Live water level</h2>
-          <span id="stage-badge" class="badge stage-UNKNOWN">NO DATA</span>
-        </div>
-        <div class="level-value">
-          <span id="depth-value">—</span><span class="unit">cm</span>
-        </div>
-        <p id="reading-note" class="muted small">Waiting for the first reading…</p>
-        <p id="reading-time" class="muted small"></p>
-      </section>
+    <section id="alarm-banner" class="alarm-banner alarm-no-data" aria-label="Current alarm state">
+      <div class="alarm-main">
+        <span id="alarm-stage" class="alarm-stage">NO DATA</span>
+        <span id="alarm-text" class="alarm-text">Waiting for the first telemetry reading.</span>
+      </div>
+      <div id="alarm-meta" class="alarm-meta">No reading yet</div>
+    </section>
+    <p id="sr-alert" class="sr-only" role="alert" aria-atomic="true"></p>
 
-      <section class="card rate-card" aria-labelledby="rate-heading">
-        <div class="card-head">
-          <h2 id="rate-heading">Rate of rise &amp; ETA</h2>
-        </div>
-        <div class="metric-row">
-          <div>
-            <p class="label">Rate of rise</p>
-            <p class="metric"><span id="rate-value">—</span> <span class="unit">cm/min</span></p>
+    <main id="main" class="dashboard">
+      <section class="kpi-grid" aria-label="Current conditions">
+        <article class="card kpi-card" aria-labelledby="level-heading">
+          <div class="card-head">
+            <h2 id="level-heading" class="card-title">Water level</h2>
+            <span id="stage-badge" class="tag stage-no-data">NO DATA</span>
           </div>
-          <div>
-            <p class="label">ETA to next threshold</p>
-            <p class="metric"><span id="eta-value">—</span></p>
+          <p class="kpi-value"><span id="depth-value">—</span><span class="kpi-unit">cm</span></p>
+          <p id="reading-note" class="kpi-note">Waiting for the first reading…</p>
+          <div id="level-gauge" class="gauge" role="img" aria-label="Water level relative to stage thresholds">
+            <div class="gauge-track">
+              <div id="gauge-zones" class="gauge-zones"></div>
+              <div id="gauge-marker" class="gauge-marker" hidden></div>
+            </div>
+            <div class="gauge-legend">
+              <span><i class="swatch swatch-normal"></i>Normal</span>
+              <span><i class="swatch swatch-watch"></i>Watch ≥ <b id="gauge-watch">10</b></span>
+              <span><i class="swatch swatch-warning"></i>Warning &gt; <b id="gauge-warning">50</b></span>
+              <span><i class="swatch swatch-danger"></i>Danger &gt; <b id="gauge-danger">150</b></span>
+            </div>
           </div>
-        </div>
-        <p id="eta-note" class="muted small"></p>
-        <p id="threshold-note" class="muted small"></p>
+          <p id="reading-time" class="kpi-fine"></p>
+        </article>
+
+        <article class="card kpi-card" aria-labelledby="rate-heading">
+          <div class="card-head">
+            <h2 id="rate-heading" class="card-title">Rate of rise &amp; ETA</h2>
+            <span id="trend-tag" class="tag trend-nodata">NO DATA</span>
+          </div>
+          <p class="kpi-value"><span id="rate-value">—</span><span class="kpi-unit">cm/min</span></p>
+          <p id="eta-value" class="kpi-secondary">—</p>
+          <p id="eta-note" class="kpi-note"></p>
+          <p id="threshold-note" class="kpi-fine"></p>
+        </article>
+
+        <article class="card kpi-card" aria-labelledby="health-heading">
+          <div class="card-head">
+            <h2 id="health-heading" class="card-title">Node &amp; sensor</h2>
+            <span id="quality-tag" class="tag quality-nodata">NO DATA</span>
+          </div>
+          <dl class="health-list">
+            <div><dt>Node</dt><dd><span id="node-state" class="state-text state-waiting">WAITING</span></dd></div>
+            <div><dt>Sensor</dt><dd><span id="sensor-state" class="state-text state-waiting">UNKNOWN</span></dd></div>
+            <div><dt>Last packet</dt><dd id="health-last-packet">—</dd></div>
+            <div><dt>Uptime</dt><dd id="health-uptime">—</dd></div>
+          </dl>
+          <p id="quality-note" class="kpi-note"></p>
+        </article>
       </section>
 
       <section class="card chart-card" aria-labelledby="chart-heading">
         <div class="card-head">
-          <h2 id="chart-heading">Water-level trend</h2>
-          <span id="trend-count" class="muted small"></span>
+          <div>
+            <h2 id="chart-heading" class="card-title">Water-level trend</h2>
+            <p class="card-subtitle">Recent telemetry with stage thresholds</p>
+          </div>
+          <span id="trend-count" class="card-meta"></span>
         </div>
         <div class="chart-wrap">
-          <canvas id="trend-chart" role="img" aria-label="Water level trend chart"></canvas>
+          <canvas id="trend-chart" role="img" aria-label="Water level trend chart with stage threshold lines"></canvas>
           <p id="chart-note" class="chart-note">Loading chart…</p>
+        </div>
+        <div class="chart-legend" aria-hidden="true">
+          <span><i class="swatch swatch-normal"></i>Normal</span>
+          <span><i class="swatch swatch-watch"></i>Watch</span>
+          <span><i class="swatch swatch-warning"></i>Warning</span>
+          <span><i class="swatch swatch-danger"></i>Danger</span>
         </div>
       </section>
 
       <section class="card table-card" aria-labelledby="incident-heading">
         <div class="card-head">
-          <h2 id="incident-heading">Incident log</h2>
-          <span id="incident-count" class="muted small"></span>
+          <div>
+            <h2 id="incident-heading" class="card-title">Incident log</h2>
+            <p class="card-subtitle">Newest first</p>
+          </div>
+          <span id="incident-count" class="card-meta"></span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Message</th>
-                <th>Telegram</th>
+                <th scope="col">Time</th>
+                <th scope="col">Event</th>
+                <th scope="col">Detail</th>
+                <th scope="col">Alert</th>
               </tr>
             </thead>
             <tbody id="incident-rows">
@@ -376,8 +804,8 @@
     </main>
 
     <footer class="footer">
-      Prototype for local water-level monitoring and short-term early warning only.
-      It does not predict typhoons or watershed flooding and does not replace PAGASA or CSFP CDRRMO advisories.
+      <p>Prototype for local water-level monitoring and short-term early warning only. It does not predict typhoons or watershed flooding and does not replace PAGASA or CSFP CDRRMO advisories.</p>
+      <p class="footer-meta">Auto-refresh every 5 s · Thresholds are configured on the backend · “Dispatched” records alert_sent=1; blank Telegram credentials run in dry-run mode and write a log line instead of sending a message.</p>
     </footer>
   </div>
 
@@ -386,40 +814,97 @@
       "use strict";
 
       const POLL_MS = 5000;
-      const STAGES = ["NORMAL", "WATCH", "WARNING", "DANGER", "FAULT"];
-      const INCIDENT_TYPES = [
-        "STAGE_ALERT",
-        "SENSOR_FAULT",
-        "SENSOR_FAULT_HIGH_WATER",
-        "NODE_OFFLINE",
-        "NODE_RECOVERED",
-        "ANOMALY_SPIKE",
-      ];
+      const FETCH_TIMEOUT_MS = 8000;
+      const MAX_GAP_MS = 90000; // 3 missed 30 s uploads
+
+      const STAGE_KEYS = ["NORMAL", "WATCH", "WARNING", "DANGER", "FAULT"];
       const STAGE_COLORS = {
-        NORMAL: "#16a34a",
-        WATCH: "#ca8a04",
-        WARNING: "#ea580c",
-        DANGER: "#dc2626",
-        FAULT: "#9333ea",
-        UNKNOWN: "#475569",
+        NORMAL: "#0f7a4d",
+        WATCH: "#9a6700",
+        WARNING: "#b54708",
+        DANGER: "#b42318",
+        FAULT: "#6941c6",
+        UNKNOWN: "#5b6573",
+      };
+      const DEFAULT_THRESHOLDS = {
+        watch_cm: 10,
+        warning_cm: 50,
+        danger_cm: 150,
+        rapid_rise_cm_min: 5,
+      };
+      const ALARM_TITLES = {
+        NORMAL: "ALL CLEAR",
+        WATCH: "WATCH",
+        WARNING: "WARNING",
+        DANGER: "DANGER",
+        FAULT: "SENSOR FAULT",
+        UNKNOWN: "UNKNOWN",
+        NO_DATA: "NO DATA",
+      };
+      const INCIDENT_META = {
+        STAGE_ALERT: { label: "Stage alert", cls: "type-stage" },
+        SENSOR_FAULT: { label: "Sensor fault", cls: "type-fault" },
+        SENSOR_FAULT_HIGH_WATER: { label: "Sensor lost — high water", cls: "type-highwater" },
+        NODE_OFFLINE: { label: "Node offline", cls: "type-offline" },
+        NODE_RECOVERED: { label: "Node recovered", cls: "type-recovered" },
+        ANOMALY_SPIKE: { label: "Spike held", cls: "type-anomaly" },
       };
 
       const byId = (id) => document.getElementById(id);
-      let chart = null;
-      let pollInFlight = false;
 
-      function formatTime(iso, withDate) {
+      let chart = null;
+      let chartReadings = [];
+      let pollInFlight = false;
+      let pollTimer = null;
+      let lastStatus = null;
+      let statusReceivedAt = 0;
+      let dataAgeAtFetch = null;
+      let lastRefreshAt = null;
+      let lastAnnouncedStage = null;
+
+      // ---------------------------- formatting ----------------------------
+
+      function parseIso(iso) {
+        if (!iso) return null;
+        const value = Date.parse(iso);
+        return Number.isNaN(value) ? null : value;
+      }
+
+      function formatClock(iso) {
         if (!iso) return "—";
         const date = new Date(iso);
         if (Number.isNaN(date.getTime())) return "—";
-        const options = withDate
-          ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }
-          : { hour: "2-digit", minute: "2-digit", second: "2-digit" };
-        return date.toLocaleString([], options);
+        return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return "—";
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) return "—";
+        return date.toLocaleString([], {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      function formatAge(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return "—";
+        if (seconds < 1) return "just now";
+        const total = Math.floor(seconds);
+        if (total < 60) return total + "s ago";
+        const minutes = Math.floor(total / 60);
+        const remainingSeconds = total % 60;
+        if (minutes < 60) return minutes + "m " + remainingSeconds + "s ago";
+        const hours = Math.floor(minutes / 60);
+        const remainingMinutes = minutes % 60;
+        return hours + "h " + remainingMinutes + "m ago";
       }
 
       function formatDuration(minutes) {
-        if (typeof minutes !== "number" || !Number.isFinite(minutes)) return "—";
+        if (!Number.isFinite(minutes)) return "—";
         if (minutes < 1) return "< 1 min";
         if (minutes >= 60) {
           const hours = Math.floor(minutes / 60);
@@ -428,6 +913,472 @@
         }
         return "~" + Math.round(minutes) + " min";
       }
+
+      function formatUptime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return "—";
+        const total = Math.floor(seconds);
+        if (total < 60) return total + "s";
+        const minutes = Math.floor(total / 60);
+        const remainingSeconds = total % 60;
+        if (minutes < 60) return minutes + "m " + remainingSeconds + "s";
+        const hours = Math.floor(minutes / 60);
+        const remainingMinutes = minutes % 60;
+        return hours + "h " + remainingMinutes + "m";
+      }
+
+      function formatCompact(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return "—";
+        return Number.isInteger(number) ? String(number) : number.toFixed(1).replace(/\.0$/, "");
+      }
+
+      function formatOne(value) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number.toFixed(1) : "—";
+      }
+
+      function formatRate(rate) {
+        const number = Number(rate);
+        if (!Number.isFinite(number)) return "—";
+        return (number > 0 ? "+" : "") + number.toFixed(1);
+      }
+
+      // ---------------------------- time-based UI ----------------------------
+
+      function getNodeState(status) {
+        if (!status) return "WAITING";
+        const state = status.node_status;
+        if (state === "WAITING" || state === "ONLINE" || state === "OFFLINE") {
+          // Defensive: an older backend could still say ONLINE without any packet.
+          if (state === "ONLINE" && !status.last_seen_utc) return "WAITING";
+          return state;
+        }
+        if (!status.last_seen_utc) return "WAITING";
+        return status.online ? "ONLINE" : "OFFLINE";
+      }
+
+      function currentDataAge() {
+        if (dataAgeAtFetch === null) return null;
+        return dataAgeAtFetch + (performance.now() - statusReceivedAt) / 1000;
+      }
+
+      function updateAges() {
+        const age = currentDataAge();
+        const lastPacket = byId("last-packet");
+        const healthLastPacket = byId("health-last-packet");
+
+        if (age === null) {
+          lastPacket.textContent = "No packet yet";
+          lastPacket.className = "meta-text";
+          healthLastPacket.textContent = "—";
+        } else {
+          lastPacket.textContent = "Last packet: " + formatAge(age);
+          lastPacket.className = "meta-text" + (age > 90 ? " meta-danger" : age > 45 ? " meta-warn" : "");
+          healthLastPacket.textContent = formatAge(age);
+        }
+
+        const updated = byId("updated-at");
+        if (lastRefreshAt === null) {
+          updated.textContent = "Not refreshed yet";
+        } else {
+          updated.textContent = "Updated " + formatAge((performance.now() - lastRefreshAt) / 1000);
+        }
+
+        if (lastStatus && lastStatus.last_seen_utc) {
+          const exact = "Last packet: " + formatDateTime(lastStatus.last_seen_utc);
+          lastPacket.title = exact;
+          healthLastPacket.title = exact;
+        } else {
+          lastPacket.title = "";
+          healthLastPacket.title = "";
+        }
+      }
+
+      function updateDataAge(status) {
+        const serverNow = parseIso(status.server_time_utc);
+        const lastSeen = parseIso(status.last_seen_utc);
+        dataAgeAtFetch = serverNow !== null && lastSeen !== null
+          ? Math.max(0, (serverNow - lastSeen) / 1000)
+          : null;
+        statusReceivedAt = performance.now();
+      }
+
+      // ---------------------------- gauge ----------------------------
+
+      function renderGauge(depth, thresholds) {
+        const zonesEl = byId("gauge-zones");
+        const markerEl = byId("gauge-marker");
+        const gaugeEl = byId("level-gauge");
+        const t = thresholds || DEFAULT_THRESHOLDS;
+        const watch = Number(t.watch_cm);
+        const warning = Number(t.warning_cm);
+        const danger = Number(t.danger_cm);
+        const hasDepth = Number.isFinite(depth);
+        const scaleMax = Math.max(danger * (4 / 3), (hasDepth ? depth : 0) + 10, 1);
+
+        const pct = (value) => Math.max(0, Math.min(100, (value / scaleMax) * 100));
+        const zones = [
+          { cls: "zone-normal", from: 0, to: watch },
+          { cls: "zone-watch", from: watch, to: warning },
+          { cls: "zone-warning", from: warning, to: danger },
+          { cls: "zone-danger", from: danger, to: scaleMax },
+        ];
+
+        zonesEl.textContent = "";
+        for (const zone of zones) {
+          const el = document.createElement("div");
+          el.className = "gauge-zone " + zone.cls;
+          const left = pct(zone.from);
+          const width = Math.max(0, pct(zone.to) - left);
+          el.style.left = left + "%";
+          el.style.width = width + "%";
+          zonesEl.appendChild(el);
+        }
+
+        if (hasDepth) {
+          markerEl.hidden = false;
+          markerEl.style.left = pct(depth) + "%";
+        } else {
+          markerEl.hidden = true;
+        }
+
+        gaugeEl.setAttribute(
+          "aria-label",
+          (hasDepth ? "Water level " + depth.toFixed(1) + " cm. " : "No water level reading yet. ") +
+            "Watch at " + formatCompact(watch) + " cm, warning above " + formatCompact(warning) +
+            " cm, danger above " + formatCompact(danger) + " cm."
+        );
+        byId("gauge-watch").textContent = formatCompact(watch);
+        byId("gauge-warning").textContent = formatCompact(warning);
+        byId("gauge-danger").textContent = formatCompact(danger);
+      }
+
+      // ---------------------------- status text ----------------------------
+
+      function nextBoundary(depth, thresholds) {
+        if (!Number.isFinite(depth)) return null;
+        const boundaries = [
+          { value: Number(thresholds.watch_cm), label: "Watch" },
+          { value: Number(thresholds.warning_cm), label: "Warning" },
+          { value: Number(thresholds.danger_cm), label: "Danger" },
+        ].sort((a, b) => a.value - b.value);
+        for (const boundary of boundaries) {
+          if (boundary.value > depth) return boundary;
+        }
+        return null;
+      }
+
+      function thresholdText(t) {
+        return "Watch ≥ " + formatCompact(t.watch_cm) + " cm · Warning > " + formatCompact(t.warning_cm) +
+          " cm · Danger > " + formatCompact(t.danger_cm) + " cm or ≥ " + formatOne(t.rapid_rise_cm_min) + " cm/min";
+      }
+
+      function appendContext(text, status, nodeState) {
+        if (status.sensor_ok !== false && status.is_anomaly) {
+          text += " Latest reading is held for confirmation.";
+        }
+        if (nodeState === "OFFLINE") {
+          text += " Node is offline — showing the last received state.";
+        }
+        return text;
+      }
+
+      function alarmMessage(status, stageKey, hasReading, depth, rate, thresholds, nodeState) {
+        if (!hasReading) return "Waiting for the first telemetry reading.";
+
+        if (status.sensor_ok === false) {
+          const text = (stageKey === "WARNING" || stageKey === "DANGER")
+            ? "Sensor lost during high water — " + stageKey + " alarm held. Check the sensor and the area now."
+            : "Sensor fault detected. Check the sensor and wiring.";
+          return appendContext(text, status, nodeState);
+        }
+
+        const t = thresholds || DEFAULT_THRESHOLDS;
+        const watch = formatCompact(t.watch_cm);
+        const warning = formatCompact(t.warning_cm);
+        const danger = formatCompact(t.danger_cm);
+        const rapid = Number(t.rapid_rise_cm_min);
+        const depthText = depth.toFixed(1);
+        const rateText = formatOne(rate);
+        let text;
+
+        if (stageKey === "DANGER") {
+          if (depth > Number(t.danger_cm) && rate >= rapid) {
+            text = "Water level " + depthText + " cm and rising " + rateText + " cm/min — danger threshold exceeded.";
+          } else if (depth > Number(t.danger_cm)) {
+            text = "Water level " + depthText + " cm — above the danger threshold (" + danger + " cm).";
+          } else if (rate >= rapid) {
+            text = "Rapid rise " + rateText + " cm/min — danger threshold triggered.";
+          } else {
+            text = "Danger stage active.";
+          }
+        } else if (stageKey === "WARNING") {
+          text = "Water level " + depthText + " cm — above the warning threshold (" + warning + " cm).";
+        } else if (stageKey === "WATCH") {
+          text = "Water level " + depthText + " cm — at or above the watch threshold (" + watch + " cm).";
+        } else {
+          text = "Water level " + depthText + " cm — below the watch threshold (" + watch + " cm).";
+        }
+        return appendContext(text, status, nodeState);
+      }
+
+      function alarmMetaText(status, rate, eta, hasReading, nodeState) {
+        if (!hasReading) return "No reading yet";
+        const parts = [];
+        if (status.last_reading_utc) parts.push("Reading " + formatClock(status.last_reading_utc));
+        if (Number.isFinite(rate)) parts.push("Rate " + formatRate(rate) + " cm/min");
+        if (Number.isFinite(eta)) parts.push("ETA " + formatDuration(eta));
+        if (nodeState === "OFFLINE") parts.push("Node offline");
+        return parts.join(" · ");
+      }
+
+      function readingNote(status, stageKey, hasReading) {
+        if (!hasReading) return "Waiting for the first reading…";
+        if (status.sensor_ok === false) {
+          if (stageKey === "WARNING" || stageKey === "DANGER") {
+            return "Sensor lost during high water — alarm held at " + stageKey + ".";
+          }
+          return "Sensor fault reported — check the sensor and wiring.";
+        }
+        if (status.is_anomaly) {
+          return "Unconfirmed spike held for one cycle — awaiting the next reading.";
+        }
+        const uptime = formatUptime(status.uptime_sec);
+        return "Sensor OK" + (uptime !== "—" ? " · uptime " + uptime : "");
+      }
+
+      function trendLabel(rate, rapid) {
+        if (rate === null) return "NO DATA";
+        if (rate >= rapid) return "RAPID RISE";
+        if (rate > 0.1) return "RISING";
+        if (rate < -0.1) return "FALLING";
+        return "STABLE";
+      }
+
+      function trendClass(rate, rapid) {
+        if (rate === null) return "trend-nodata";
+        if (rate >= rapid) return "trend-danger";
+        if (rate > 0.1) return "trend-rise";
+        if (rate < -0.1) return "trend-fall";
+        return "trend-flat";
+      }
+
+      function etaNote(status, hasReading, depth, rate, eta, thresholds) {
+        if (!hasReading) return "";
+        if (status.sensor_ok === false) return "No ETA while the sensor reading is faulty.";
+        if (status.is_anomaly) return "No ETA for an unconfirmed spike.";
+        if (eta !== null) {
+          const next = nextBoundary(depth, thresholds);
+          if (next) {
+            return "To " + next.label + " " + formatCompact(next.value) + " cm at the current rate, if it stays steady.";
+          }
+          return "At the current rate, if it stays steady.";
+        }
+        if (rate === null) return "";
+        if (rate <= 0.1) return "Stable or falling — no threshold ETA.";
+        const next = nextBoundary(depth, thresholds);
+        if (!next) return "Already above the highest threshold; no further ETA.";
+        return "No ETA available for the next threshold.";
+      }
+
+      function qualityInfo(status, stageKey, hasReading) {
+        if (!hasReading) {
+          return {
+            text: "NO DATA",
+            cls: "quality-nodata",
+            note: "No telemetry has been evaluated yet.",
+          };
+        }
+        if (status.sensor_ok === false) {
+          if (stageKey === "WARNING" || stageKey === "DANGER") {
+            return {
+              text: "ALARM HELD",
+              cls: "quality-fault",
+              note: "Sensor reading is invalid; the " + stageKey + " alarm is held.",
+            };
+          }
+          return {
+            text: "FAULT",
+            cls: "quality-fault",
+            note: "Sensor reading is invalid. Check the sensor and wiring.",
+          };
+        }
+        if (status.is_anomaly) {
+          return {
+            text: "HELD",
+            cls: "quality-held",
+            note: "Spike held for one cycle; the next reading will confirm or clear it.",
+          };
+        }
+        return {
+          text: "VERIFIED",
+          cls: "quality-verified",
+          note: "Latest reading accepted as valid sensor data.",
+        };
+      }
+
+      function renderNode(nodeState, status) {
+        const badge = byId("node-badge");
+        badge.textContent = nodeState;
+        badge.className = "status-pill status-" + nodeState.toLowerCase();
+
+        const nodeEl = byId("node-state");
+        nodeEl.textContent = nodeState;
+        nodeEl.className = "state-text state-" + nodeState.toLowerCase();
+
+        let sensorText = "UNKNOWN";
+        let sensorClass = "state-waiting";
+        if (Number.isFinite(status.water_depth_cm) || status.stage) {
+          if (status.sensor_ok === false) {
+            sensorText = "FAULT";
+            sensorClass = "state-fault";
+          } else if (status.sensor_ok === true) {
+            sensorText = "OK";
+            sensorClass = "state-online";
+          }
+        }
+        const sensorEl = byId("sensor-state");
+        sensorEl.textContent = sensorText;
+        sensorEl.className = "state-text " + sensorClass;
+
+        byId("health-uptime").textContent = formatUptime(status.uptime_sec);
+      }
+
+      // ---------------------------- status render ----------------------------
+
+      function renderStatus(status) {
+        lastStatus = status;
+        updateDataAge(status);
+
+        const thresholds = status.thresholds || DEFAULT_THRESHOLDS;
+        const nodeState = getNodeState(status);
+        renderNode(nodeState, status);
+
+        const hasReading = Number.isFinite(Number(status.water_depth_cm)) && status.water_depth_cm !== null;
+        const depth = hasReading ? Number(status.water_depth_cm) : null;
+        const rate = status.rate_of_rise_cm_min === null || status.rate_of_rise_cm_min === undefined
+          ? null
+          : (Number.isFinite(Number(status.rate_of_rise_cm_min)) ? Number(status.rate_of_rise_cm_min) : null);
+        const eta = status.eta_minutes === null || status.eta_minutes === undefined
+          ? null
+          : (Number.isFinite(Number(status.eta_minutes)) ? Number(status.eta_minutes) : null);
+        const stageRaw = typeof status.stage === "string" && status.stage.length > 0 ? status.stage : null;
+        const stageKey = stageRaw
+          ? (STAGE_KEYS.includes(stageRaw) ? stageRaw : "UNKNOWN")
+          : "NO_DATA";
+
+        // Stage badge
+        const stageBadge = byId("stage-badge");
+        stageBadge.textContent = stageRaw || "NO DATA";
+        stageBadge.className = "tag stage-" + (stageKey === "NO_DATA" ? "no-data" : stageKey.toLowerCase());
+
+        // Alarm banner
+        const banner = byId("alarm-banner");
+        banner.className = "alarm-banner alarm-" + (stageKey === "NO_DATA" ? "no-data" : stageKey.toLowerCase());
+        byId("alarm-stage").textContent = ALARM_TITLES[stageKey] || ALARM_TITLES.UNKNOWN;
+        const message = alarmMessage(status, stageKey, hasReading, depth, rate, thresholds, nodeState);
+        byId("alarm-text").textContent = message;
+        byId("alarm-meta").textContent = alarmMetaText(status, rate, eta, hasReading, nodeState);
+
+        if (stageKey !== "NO_DATA" && stageKey !== lastAnnouncedStage) {
+          byId("sr-alert").textContent = (ALARM_TITLES[stageKey] || "Update") + ". " + message;
+        }
+        lastAnnouncedStage = stageKey;
+
+        // Water-level card
+        byId("depth-value").textContent = hasReading ? depth.toFixed(1) : "—";
+        byId("reading-note").textContent = readingNote(status, stageKey, hasReading);
+        byId("reading-time").textContent = status.last_reading_utc
+          ? "Reading time: " + formatDateTime(status.last_reading_utc)
+          : "";
+        renderGauge(depth, thresholds);
+
+        // Rate & ETA card
+        byId("rate-value").textContent = rate === null ? "—" : formatRate(rate);
+        const trendTag = byId("trend-tag");
+        trendTag.textContent = trendLabel(rate, Number(thresholds.rapid_rise_cm_min));
+        trendTag.className = "tag " + trendClass(rate, Number(thresholds.rapid_rise_cm_min));
+        byId("eta-value").textContent = eta === null ? "—" : formatDuration(eta);
+        byId("eta-note").textContent = etaNote(status, hasReading, depth, rate, eta, thresholds);
+        byId("threshold-note").textContent = thresholdText(thresholds);
+
+        // Node & sensor card
+        const quality = qualityInfo(status, stageKey, hasReading);
+        const qualityTag = byId("quality-tag");
+        qualityTag.textContent = quality.text;
+        qualityTag.className = "tag " + quality.cls;
+        byId("quality-note").textContent = quality.note;
+
+        // Keep existing chart thresholds in sync even if the readings request fails.
+        if (chart) {
+          chart.options.plugins.thresholdBands.thresholds = thresholds;
+          chart.update("none");
+        }
+
+        updateAges();
+      }
+
+      // ---------------------------- chart ----------------------------
+
+      const thresholdBandsPlugin = {
+        id: "thresholdBands",
+        beforeDatasetsDraw(chartInstance, args, options) {
+          const thresholds = options && options.thresholds;
+          if (!thresholds || !chartInstance.chartArea || !chartInstance.scales.y) return;
+
+          const ctx = chartInstance.ctx;
+          const area = chartInstance.chartArea;
+          const y = chartInstance.scales.y;
+          const top = area.top;
+          const bottom = area.bottom;
+          const left = area.left;
+          const right = area.right;
+          const clampPx = (value) => Math.min(bottom, Math.max(top, y.getPixelForValue(value)));
+          const yMax = Number.isFinite(y.max) ? y.max : Number(thresholds.danger_cm) * 1.5;
+
+          const bands = [
+            { from: 0, to: Number(thresholds.watch_cm), color: "rgba(15, 122, 77, 0.06)" },
+            { from: Number(thresholds.watch_cm), to: Number(thresholds.warning_cm), color: "rgba(154, 103, 0, 0.07)" },
+            { from: Number(thresholds.warning_cm), to: Number(thresholds.danger_cm), color: "rgba(181, 71, 8, 0.07)" },
+            { from: Number(thresholds.danger_cm), to: yMax, color: "rgba(180, 35, 24, 0.07)" },
+          ];
+
+          ctx.save();
+          for (const band of bands) {
+            const yTop = clampPx(band.to);
+            const yBottom = clampPx(band.from);
+            if (yBottom > yTop) {
+              ctx.fillStyle = band.color;
+              ctx.fillRect(left, yTop, right - left, yBottom - yTop);
+            }
+          }
+
+          const lines = [
+            { value: Number(thresholds.watch_cm), label: "Watch " + formatCompact(thresholds.watch_cm), color: "#9a6700" },
+            { value: Number(thresholds.warning_cm), label: "Warning " + formatCompact(thresholds.warning_cm), color: "#b54708" },
+            { value: Number(thresholds.danger_cm), label: "Danger " + formatCompact(thresholds.danger_cm), color: "#b42318" },
+          ];
+
+          ctx.font = "600 10px system-ui, -apple-system, 'Segoe UI', sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          for (const line of lines) {
+            const yPx = y.getPixelForValue(line.value);
+            if (yPx < top || yPx > bottom) continue;
+            ctx.strokeStyle = line.color;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(left, yPx);
+            ctx.lineTo(right, yPx);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = line.color;
+            ctx.fillText(line.label, left + 6, yPx - 3);
+          }
+          ctx.restore();
+        },
+      };
 
       function initChart() {
         if (typeof Chart === "undefined") {
@@ -445,14 +1396,16 @@
               {
                 label: "Water depth (cm)",
                 data: [],
-                borderColor: STAGE_COLORS.UNKNOWN,
-                backgroundColor: "rgba(100, 116, 139, 0.15)",
+                borderColor: "#0b5f8a",
+                backgroundColor: "rgba(11, 95, 138, 0.05)",
                 borderWidth: 2,
-                pointRadius: 2,
-                pointHoverRadius: 4,
-                tension: 0.25,
+                pointRadius: 2.5,
+                pointHoverRadius: 5,
+                pointBorderColor: "#ffffff",
+                pointBorderWidth: 1,
                 fill: true,
-                spanGaps: true,
+                tension: 0,
+                spanGaps: false,
               },
             ],
           },
@@ -463,98 +1416,121 @@
             interaction: { mode: "index", intersect: false },
             scales: {
               x: {
-                ticks: { maxTicksLimit: 8, maxRotation: 0, color: "#64748b" },
+                ticks: {
+                  maxTicksLimit: 8,
+                  maxRotation: 0,
+                  color: "#5b6573",
+                  font: { size: 10 },
+                },
                 grid: { display: false },
+                border: { color: "#d9e0e8" },
               },
               y: {
                 beginAtZero: true,
-                ticks: { color: "#64748b", precision: 0 },
-                grid: { color: "rgba(148, 163, 184, 0.25)" },
-                title: { display: true, text: "Depth (cm)", color: "#64748b" },
+                suggestedMax: 200,
+                ticks: {
+                  color: "#5b6573",
+                  font: { size: 10 },
+                  precision: 0,
+                },
+                grid: { color: "rgba(148, 163, 184, 0.18)" },
+                border: { display: false },
+                title: {
+                  display: true,
+                  text: "Depth (cm)",
+                  color: "#5b6573",
+                  font: { size: 10, weight: "600" },
+                },
               },
             },
             plugins: {
               legend: { display: false },
+              thresholdBands: { thresholds: null },
               tooltip: {
+                backgroundColor: "#0f172a",
+                padding: 10,
+                displayColors: false,
+                titleFont: { size: 11 },
+                bodyFont: { size: 11 },
                 callbacks: {
-                  label: (context) => " " + Number(context.parsed.y).toFixed(1) + " cm",
+                  title(items) {
+                    if (!items.length) return "";
+                    const reading = chartReadings[items[0].dataIndex];
+                    return reading ? formatDateTime(reading.timestamp_utc) : "Telemetry gap";
+                  },
+                  label(item) {
+                    const reading = chartReadings[item.dataIndex];
+                    if (!reading) return "No data";
+                    const lines = [
+                      "Depth: " + Number(reading.water_depth_cm).toFixed(1) + " cm",
+                      "Stage: " + (reading.stage || "—"),
+                      "Rate: " + formatRate(reading.rate_of_rise_cm_min) + " cm/min",
+                    ];
+                    if (reading.sensor_ok === false) lines.push("Sensor: FAULT");
+                    else if (reading.is_anomaly) lines.push("Reading: held for confirmation");
+                    return lines;
+                  },
                 },
               },
             },
           },
+          plugins: [thresholdBandsPlugin],
         });
       }
 
-      function renderStatus(status) {
-        const online = Boolean(status.online);
-        const nodeBadge = byId("node-badge");
-        nodeBadge.textContent = online ? "ONLINE" : "OFFLINE";
-        nodeBadge.className = "pill " + (online ? "pill-online" : "pill-offline");
-
-        byId("last-seen").textContent = status.last_seen_utc
-          ? "Last telemetry: " + formatTime(status.last_seen_utc, true)
-          : "No telemetry since backend start";
-
-        const stage = STAGES.includes(status.stage) ? status.stage : "UNKNOWN";
-        const stageBadge = byId("stage-badge");
-        stageBadge.textContent = status.stage ? stage : "NO DATA";
-        stageBadge.className = "badge stage-" + stage;
-
-        const hasReading = typeof status.water_depth_cm === "number";
-        byId("depth-value").textContent = hasReading ? status.water_depth_cm.toFixed(1) : "—";
-
-        if (!hasReading) {
-          byId("reading-note").textContent = "Waiting for the first reading…";
-          byId("reading-time").textContent = "";
-        } else {
-          byId("reading-time").textContent = "Reading time: " + formatTime(status.last_reading_utc, true);
-          if (status.sensor_ok === false) {
-            byId("reading-note").textContent = "Sensor fault reported — check the sensor and wiring.";
-          } else if (status.is_anomaly) {
-            byId("reading-note").textContent = "Suspected sensor spike held for one cycle — awaiting the next reading.";
-          } else {
-            byId("reading-note").textContent = "Sensor OK · node uptime " + status.uptime_sec + " s";
-          }
-        }
-
-        const rate = typeof status.rate_of_rise_cm_min === "number" ? status.rate_of_rise_cm_min : null;
-        byId("rate-value").textContent = rate === null ? "—" : (rate > 0 ? "+" : "") + rate.toFixed(1);
-
-        const eta = typeof status.eta_minutes === "number" ? status.eta_minutes : null;
-        byId("eta-value").textContent = formatDuration(eta);
-        if (eta !== null) {
-          byId("eta-note").textContent = "At the current rate of rise, if it stays steady.";
-        } else if (status.sensor_ok === false) {
-          byId("eta-note").textContent = "No ETA while the sensor reading is faulty.";
-        } else if (status.is_anomaly) {
-          byId("eta-note").textContent = "No ETA for an unconfirmed spike.";
-        } else if (rate === null) {
-          byId("eta-note").textContent = "";
-        } else {
-          byId("eta-note").textContent = "No ETA: not rising above 0.1 cm/min, or already past the highest threshold.";
-        }
-
-        if (status.thresholds) {
-          const t = status.thresholds;
-          byId("threshold-note").textContent =
-            "Thresholds: Watch ≥ " + t.watch_cm + " cm · Warning > " + t.warning_cm + " cm · " +
-            "Danger > " + t.danger_cm + " cm or ≥ " + t.rapid_rise_cm_min + " cm/min";
-        }
-      }
-
-      function renderChart(readings, stage) {
-        byId("trend-count").textContent =
-          readings.length === 0 ? "" : readings.length + (readings.length === 1 ? " reading" : " readings");
-        if (!chart) return;
-
-        chart.data.labels = readings.map((reading) => formatTime(reading.timestamp_utc, false));
-        chart.data.datasets[0].data = readings.map((reading) => reading.water_depth_cm);
-        const key = STAGES.includes(stage) ? stage : "UNKNOWN";
-        chart.data.datasets[0].borderColor = STAGE_COLORS[key];
-        chart.update();
+      function renderChart(readings, thresholds) {
+        const list = Array.isArray(readings) ? readings : [];
+        byId("trend-count").textContent = list.length === 0
+          ? ""
+          : list.length + (list.length === 1 ? " reading" : " readings");
 
         const note = byId("chart-note");
-        if (readings.length === 0) {
+        if (!chart) return;
+
+        const labels = [];
+        const values = [];
+        const pointColors = [];
+        const pointRadii = [];
+        const indexReadings = [];
+        let previousTime = null;
+        let maxDepth = 0;
+
+        for (let index = 0; index < list.length; index++) {
+          const reading = list[index];
+          const depth = Number(reading.water_depth_cm);
+          if (!Number.isFinite(depth)) continue;
+          const time = parseIso(reading.timestamp_utc);
+
+          if (previousTime !== null && time !== null && time - previousTime > MAX_GAP_MS) {
+            labels.push("");
+            values.push(null);
+            pointColors.push("transparent");
+            pointRadii.push(0);
+            indexReadings.push(null);
+          }
+
+          const stageKey = STAGE_KEYS.includes(reading.stage) ? reading.stage : "UNKNOWN";
+          labels.push(time !== null ? formatClock(reading.timestamp_utc) : "");
+          values.push(depth);
+          pointColors.push(STAGE_COLORS[stageKey]);
+          pointRadii.push(index === list.length - 1 ? 5 : 2.5);
+          indexReadings.push(reading);
+          maxDepth = Math.max(maxDepth, depth);
+          if (time !== null) previousTime = time;
+        }
+
+        chartReadings = indexReadings;
+        const t = thresholds || DEFAULT_THRESHOLDS;
+        const dataset = chart.data.datasets[0];
+        chart.data.labels = labels;
+        dataset.data = values;
+        dataset.pointBackgroundColor = pointColors;
+        dataset.pointRadius = pointRadii;
+        chart.options.plugins.thresholdBands.thresholds = t;
+        chart.options.scales.y.suggestedMax = Math.max(200, Number(t.danger_cm) * 1.34, maxDepth + 10);
+        chart.update("none");
+
+        if (list.length === 0) {
           note.textContent = "No readings yet — waiting for telemetry.";
           note.classList.remove("hidden");
         } else {
@@ -562,12 +1538,15 @@
         }
       }
 
+      // ---------------------------- incidents ----------------------------
+
       function renderIncidents(incidents) {
+        const list = Array.isArray(incidents) ? incidents : [];
         const tbody = byId("incident-rows");
         tbody.textContent = "";
-        byId("incident-count").textContent = incidents.length === 0 ? "" : incidents.length + " shown";
+        byId("incident-count").textContent = list.length > 0 ? "Latest " + list.length : "";
 
-        if (incidents.length === 0) {
+        if (list.length === 0) {
           const row = document.createElement("tr");
           const cell = document.createElement("td");
           cell.colSpan = 4;
@@ -578,70 +1557,173 @@
           return;
         }
 
-        for (const incident of incidents) {
+        for (const incident of list) {
           const row = document.createElement("tr");
+          const type = typeof incident.incident_type === "string" ? incident.incident_type : "UNKNOWN";
+          const meta = INCIDENT_META[type] || { label: type, cls: "type-unknown" };
 
           const timeCell = document.createElement("td");
-          timeCell.className = "nowrap muted";
-          timeCell.textContent = formatTime(incident.timestamp_utc, true);
+          timeCell.className = "cell-time";
+          timeCell.textContent = formatDateTime(incident.timestamp_utc);
 
-          const typeCell = document.createElement("td");
-          const tag = document.createElement("span");
-          const type = INCIDENT_TYPES.includes(incident.incident_type) ? incident.incident_type : "UNKNOWN";
-          tag.className = "incident-tag incident-" + type;
-          tag.textContent = typeof incident.incident_type === "string" ? incident.incident_type : "UNKNOWN";
-          typeCell.appendChild(tag);
+          const eventCell = document.createElement("td");
+          const eventWrap = document.createElement("div");
+          eventWrap.className = "event-cell";
+          const dot = document.createElement("span");
+          dot.className = "event-dot " + meta.cls;
+          const label = document.createElement("span");
+          label.className = "event-label";
+          label.textContent = meta.label;
+          label.title = type;
+          eventWrap.appendChild(dot);
+          eventWrap.appendChild(label);
+          eventCell.appendChild(eventWrap);
 
           const messageCell = document.createElement("td");
           messageCell.textContent = typeof incident.message === "string" ? incident.message : "";
 
           const alertCell = document.createElement("td");
-          alertCell.className = incident.alert_sent ? "alert-sent" : "muted";
-          alertCell.textContent = incident.alert_sent ? "Sent" : "Not sent";
+          if (type === "ANOMALY_SPIKE") {
+            alertCell.textContent = "Log only";
+            alertCell.className = "alert-log";
+            alertCell.title = "Log-only incident; no Telegram alert is sent.";
+          } else if (incident.alert_sent) {
+            alertCell.textContent = "Dispatched";
+            alertCell.className = "alert-sent";
+            alertCell.title = "alert_sent = 1. Blank Telegram credentials record a dry-run dispatch instead of sending.";
+          } else {
+            alertCell.textContent = "Not dispatched";
+            alertCell.className = "alert-none";
+            alertCell.title = "No alert was dispatched (suppressed, failed, or not required).";
+          }
 
           row.appendChild(timeCell);
-          row.appendChild(typeCell);
+          row.appendChild(eventCell);
           row.appendChild(messageCell);
           row.appendChild(alertCell);
           tbody.appendChild(row);
         }
       }
 
-      async function fetchJson(url) {
-        const response = await fetch(url, { cache: "no-store" });
+      // ---------------------------- fetching ----------------------------
+
+      async function fetchJson(url, signal) {
+        const response = await fetch(url, { cache: "no-store", signal });
         if (!response.ok) throw new Error(url + " returned HTTP " + response.status);
         return response.json();
+      }
+
+      function setRefreshing(refreshing) {
+        const button = byId("refresh-btn");
+        button.disabled = refreshing;
+        button.textContent = refreshing ? "Refreshing…" : "Refresh";
+      }
+
+      function showRefreshError(errors) {
+        const detail = errors.length === 3
+          ? "No response from the backend within 8 s (or the server is down). Showing the last successful data; retrying every 5 seconds."
+          : "Could not refresh: " + errors.join(", ") + ". Other panels may still be live.";
+        byId("error-detail").textContent = detail;
+        byId("error-banner").classList.remove("hidden");
       }
 
       async function refresh() {
         if (pollInFlight) return;
         pollInFlight = true;
+        setRefreshing(true);
+
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        let results = [];
         try {
-          const [status, readingsPayload, incidentsPayload] = await Promise.all([
-            fetchJson("/api/v1/status"),
-            fetchJson("/api/v1/readings?limit=100"),
-            fetchJson("/api/v1/incidents?limit=30"),
+          results = await Promise.allSettled([
+            fetchJson("/api/v1/status", controller.signal),
+            fetchJson("/api/v1/readings?limit=100", controller.signal),
+            fetchJson("/api/v1/incidents?limit=30", controller.signal),
           ]);
-          byId("error-banner").classList.add("hidden");
-          renderStatus(status);
-          renderChart(
-            Array.isArray(readingsPayload.readings) ? readingsPayload.readings : [],
-            status.stage
-          );
-          renderIncidents(
-            Array.isArray(incidentsPayload.incidents) ? incidentsPayload.incidents : []
-          );
         } catch (error) {
-          byId("error-banner").classList.remove("hidden");
-          console.error("Dashboard refresh failed:", error);
+          results = [
+            { status: "rejected", reason: error },
+            { status: "rejected", reason: error },
+            { status: "rejected", reason: error },
+          ];
         } finally {
+          window.clearTimeout(timeoutId);
+        }
+
+        try {
+          const errors = [];
+
+          if (results[0].status === "fulfilled") {
+            renderStatus(results[0].value);
+            lastRefreshAt = performance.now();
+          } else {
+            errors.push("status");
+          }
+
+          if (results[1].status === "fulfilled") {
+            const readings = Array.isArray(results[1].value.readings) ? results[1].value.readings : [];
+            renderChart(readings, lastStatus ? lastStatus.thresholds : DEFAULT_THRESHOLDS);
+          } else {
+            errors.push("readings");
+          }
+
+          if (results[2].status === "fulfilled") {
+            const incidents = Array.isArray(results[2].value.incidents) ? results[2].value.incidents : [];
+            renderIncidents(incidents);
+          } else {
+            errors.push("incidents");
+          }
+
+          if (errors.length === 0) {
+            byId("error-banner").classList.add("hidden");
+          } else {
+            showRefreshError(errors);
+          }
+        } catch (error) {
+          byId("error-detail").textContent = "Dashboard update failed: " +
+            (error && error.message ? error.message : "unknown error") + ".";
+          byId("error-banner").classList.remove("hidden");
+        } finally {
+          updateAges();
           pollInFlight = false;
+          setRefreshing(false);
         }
       }
 
+      function startPolling() {
+        stopPolling();
+        pollTimer = window.setInterval(() => {
+          if (!document.hidden) refresh();
+        }, POLL_MS);
+      }
+
+      function stopPolling() {
+        if (pollTimer !== null) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      // ---------------------------- boot ----------------------------
+
+      byId("refresh-btn").addEventListener("click", () => refresh());
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          stopPolling();
+        } else {
+          refresh();
+          startPolling();
+        }
+      });
+
       initChart();
+      renderGauge(null, DEFAULT_THRESHOLDS);
+      byId("threshold-note").textContent = thresholdText(DEFAULT_THRESHOLDS);
+      updateAges();
       refresh();
-      window.setInterval(refresh, POLL_MS);
+      startPolling();
+      window.setInterval(updateAges, 1000);
     })();
   </script>
 </body>

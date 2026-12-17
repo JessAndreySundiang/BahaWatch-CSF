@@ -704,14 +704,24 @@ def case_6_heartbeat(tmp_root: str) -> None:
     try:
         server.start()
 
+        _, initial_status = server.get("/api/v1/status")
+        check(
+            "fresh backend is WAITING (not ONLINE) before first ping",
+            initial_status.get("online") is False
+            and initial_status.get("node_status") == "WAITING",
+            str(initial_status),
+        )
+
         def offline_payload() -> dict[str, Any] | None:
             _, status_body = server.get("/api/v1/status")
-            return status_body if status_body.get("online") is False else None
+            return status_body if status_body.get("node_status") == "OFFLINE" else None
 
         offline_status = wait_until(offline_payload, timeout=8.0)
         check(
             "status flips OFFLINE after silence exceeds timeout",
-            bool(offline_status) and offline_status.get("node_status") == "OFFLINE",
+            bool(offline_status)
+            and offline_status.get("online") is False
+            and offline_status.get("node_status") == "OFFLINE",
             str(offline_status),
         )
 

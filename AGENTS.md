@@ -10,7 +10,7 @@
   - **Primary:** SDG 13 (*13.1, 13.3* — hazard resilience & early warning), SDG 11 (*11.5* — reducing direct economic losses from water-related disasters).
   - **Supporting:** SDG 9 (*9.1* — affordable, resilient infrastructure).
 - **4-Member Ownership:**
-  - **M1 (Embedded):** `firmware/bahawatch_esp32.ino`, `firmware/wokwi_diagram.json`
+  - **M1 (Embedded):** `firmware/sketch.ino`, `firmware/diagram.json` (earlier minimal baseline: `firmware/bahawatch_esp32.ino`, `firmware/wokwi_diagram.json` for reference only)
   - **M2 (Cloud/API):** `backend/app.py`, `backend/db.py`, `Dockerfile`, `docker-compose.yml`
   - **M3 (AI Ops/Alerts):** `backend/anomaly.py`, `backend/alerts.py`
   - **M4 (UI/QA):** `backend/static/index.html`, `tests/simulate_tests.py`, `README.md`
@@ -52,9 +52,11 @@
 
 ## 4. Locked 4-Feature MVP Specification
 
-### F1 — Edge Sensing & Offline Fail-Safe (`firmware/bahawatch_esp32.ino`)
+### F1 — Edge Sensing & Offline Fail-Safe (`firmware/sketch.ino`)
 - **Board:** ESP32 DevKit v1 (Arduino C++).
 - **Pins (Identical in Wokwi & Physical):** `TRIG=5`, `ECHO=18`, `GREEN=25`, `YELLOW=26`, `RED=27`, `BUZZER=14`.
+- **Wokwi circuit:** `firmware/diagram.json` — ECHO through 1 kΩ with 2 kΩ to GND (5 V → 3.3 V), each LED through 220 Ω, buzzer on D14, HC-SR04 powered from VIN (5 V).
+- **Canonical prototype extras in `sketch.ino`:** WARNING/DANGER stage persisted in `Preferences` (restored on boot), plus a stand-down hold that refuses a sudden ≥35 cm drop during high water until the reading agrees again or stays low for `STAND_DOWN_MS` (30 s demo value; 300000UL = 5 min for the physical build); serial `r` triggers `ESP.restart()` for the flash-restore demo. The earlier minimal baseline remains at `firmware/bahawatch_esp32.ino`.
 - **Constants (top of sketch):** `MOUNTING_HEIGHT_CM` (sensor face to ground/drum bottom, calibrated; e.g. `200.0` in Wokwi), stage defaults matching backend (`WATCH_CM=10.0`, `WARNING_CM=50.0`, `DANGER_CM=150.0`, `RAPID_RISE_CM_MIN=5.0`), `SENSE_INTERVAL_MS=2000`, `UPLOAD_INTERVAL_MS=30000`.
 - **Sampling & Logic:**
   - Non-blocking `millis()` loop (no `delay(30000)`): sense & update local LEDs/buzzer every **2s**; upload every **30s**.
@@ -74,7 +76,7 @@
     - Track `last_valid_stage` (last stage from a valid reading; starts `NORMAL`). If `sensor_ok == false` while `last_valid_stage` is `WARNING` or `DANGER`, keep that stage's LED/buzzer alarm active (do **not** downgrade to the fault pattern). Show the FAULT pattern only when `last_valid_stage` is `NORMAL` or `WATCH`.
   - Offline LEDs/buzzer always run even when Wi-Fi disconnects.
 
-### F2 — Cloud Telemetry Uplink (`firmware/bahawatch_esp32.ino`)
+### F2 — Cloud Telemetry Uplink (`firmware/sketch.ino`)
 - Every **30s**, `HTTP POST /api/v1/telemetry` with `X-API-Key` header and exact JSON payload:
   ```json
   {
@@ -95,8 +97,8 @@
 - **API Routes (`backend/app.py`):**
   - `POST /api/v1/telemetry` (`secrets.compare_digest` on `X-API-Key`; 401 on invalid/missing key)
   - `GET /api/v1/status`, `GET /api/v1/readings`, `GET /api/v1/incidents`, `GET /health`, `GET /`
-- **Heartbeat Watcher:** Async loop polling every `WATCHER_POLL_SEC` (default 15s); if silence exceeds `HEARTBEAT_TIMEOUT_SEC` (default 90s), log `NODE_OFFLINE` + send Telegram once. On next valid ping, log `NODE_RECOVERED` + send Telegram once.
-- **Dashboard (`backend/static/index.html`):** Single HTML/CSS/JS file with Chart.js CDN polling every 5s (live depth, stage badge, rate-of-rise + ETA, ONLINE/OFFLINE badge, trend chart, incident log table). Use safe DOM updates (`textContent`), never raw unescaped HTML injection.
+- **Heartbeat Watcher:** Async loop polling every `WATCHER_POLL_SEC` (default 15s). Before the first authorised telemetry POST the node state is `WAITING` (`online: false`); if silence exceeds `HEARTBEAT_TIMEOUT_SEC` (default 90s), transition to `OFFLINE` and log `NODE_OFFLINE` + send Telegram once. On next valid ping, log `NODE_RECOVERED` + send Telegram once and return to `ONLINE`. `/api/v1/status` exposes both `online` (boolean) and `node_status` (`WAITING` | `ONLINE` | `OFFLINE`).
+- **Dashboard (`backend/static/index.html`):** Single HTML/CSS/JS file with Chart.js CDN polling every 5s (alarm banner, water level + threshold gauge, rate-of-rise + ETA, node/sensor health, threshold-banded trend chart with gaps, human-readable incident log table). Uses safe DOM updates (`textContent`), never raw unescaped HTML injection. Shows `WAITING` until the first packet and treats the node as `OFFLINE` when the API reports it.
 
 ### F4 — Lightweight AI Ops & Telegram Alerting (`backend/anomaly.py`, `backend/alerts.py`)
 - **Flood Stages (Env-Configurable Defaults):** `NORMAL` (`< WATCH_CM`, default 10 cm), `WATCH` (`>= WATCH_CM` and `<= WARNING_CM`, default 10-50 cm), `WARNING` (`> WARNING_CM` and `<= DANGER_CM`, default >50-150 cm), `DANGER` (`> DANGER_CM` OR `rate_of_rise_cm_min >= RAPID_RISE_CM_MIN`, default >150 cm or >= 5.0 cm/min). Severity order: `NORMAL < WATCH < WARNING < DANGER`.
@@ -143,8 +145,10 @@ bahawatch-csf/
 │   └── static/
 │       └── index.html
 ├── firmware/
-│   ├── bahawatch_esp32.ino
-│   └── wokwi_diagram.json
+│   ├── sketch.ino             # active Wokwi prototype firmware (canonical)
+│   ├── diagram.json           # active Wokwi circuit (1k/2k ECHO divider, 220 Ω LEDs)
+│   ├── bahawatch_esp32.ino    # earlier minimal firmware baseline (reference)
+│   └── wokwi_diagram.json     # earlier minimal Wokwi diagram (reference)
 └── tests/
     └── simulate_tests.py
 ```
@@ -154,7 +158,7 @@ bahawatch-csf/
 ## 6. Phased Execution Protocol & Pass Gates
 Execute ONE step per turn, run its verification gate, report pass/fail concisely, and WAIT for explicit "Proceed" before continuing.
 
-**Current Progress:** Step 0 ✅ and Step 1 ✅ are complete. `backend/db.py` exists and its gate passed; it exposes `init_db`, `utc_now_iso`, `insert_reading`, `insert_incident`, `get_recent_readings`, `get_recent_incidents`, `get_latest_reading`, `get_latest_trusted_reading`, `get_recent_trusted_depths` (all accept an optional `db_path`). **NEXT ACTION: execute Step 2 ONLY** (create `backend/anomaly.py` and `backend/alerts.py`), run its gate, report, then WAIT for explicit "Proceed".
+**Current Progress:** Steps 0–5 and the dashboard/`WAITING` refinement are complete. `tests/simulate_tests.py` passes 70/70 checks. The active Wokwi prototype (`firmware/sketch.ino` + `firmware/diagram.json`) is verified with `[UPLOAD] HTTP 200` against the EC2 backend. **NEXT ACTION: none scheduled — await user instruction.**
 
 **Step 0 — Scaffold:** Create `.gitignore`, `.env.example`, `backend/requirements.txt`.
 Gate: All 3 files + `AGENTS.md` exist; zero forbidden dependencies. ✅ DONE
@@ -171,8 +175,8 @@ Gate: `uvicorn backend.app:app --workers 1` boots cleanly; `GET /health` -> 200;
 **Step 4 — Docker & QA:** Create `Dockerfile`, `docker-compose.yml`, and `tests/simulate_tests.py` testing 6 cases: (1) auth 401 + normal steady reading + restart contract (first reading 20 cm with rate 0 -> `WATCH`, no DANGER); (2) rapid rise DANGER + positive ETA; (3) single +80 cm glitch spike suppressed (`ANOMALY_SPIKE`, no `STAGE_ALERT`) and cleared by next normal reading; (4) sustained +80 cm jump confirmed on next reading with `STAGE_ALERT` dispatched (not stuck); (5) low-water `SENSOR_FAULT` -> stage `FAULT`, AND high-water fault after DANGER -> stage stays `DANGER` + `SENSOR_FAULT_HIGH_WATER` exact message; (6) `NODE_OFFLINE` + `NODE_RECOVERED` (using short timeout env vars).
 Gate: `docker compose up --build -d` succeeds and `python tests/simulate_tests.py` exits 0.
 
-**Step 5 — Firmware & Runbook:** Create `firmware/bahawatch_esp32.ino`, `firmware/wokwi_diagram.json`, and `README.md` (explicitly noting free Wokwi cannot reach `localhost` and requires a cloud VM or `cloudflared` tunnel, plus Stage 2 JSN-SR04T 25 cm blind zone and 1 kΩ / 2 kΩ voltage divider).
-Gate: `wokwi_diagram.json` is valid JSON and all GPIO pins match `bahawatch_esp32.ino` 1-to-1; code inspection confirms Fix #1 (rate `0.0` on first valid upload after boot and after any sensor fault; baseline cleared on fault; elapsed-ms formula) and Fix #3 local hold (WARNING/DANGER LED+buzzer stays active when `sensor_ok=false`; fault pattern only when last valid stage was NORMAL/WATCH).
+**Step 5 — Firmware & Runbook:** Create `firmware/sketch.ino`, `firmware/diagram.json`, and `README.md` (explicitly noting free Wokwi cannot reach `localhost` and requires a cloud VM or `cloudflared` tunnel, plus Stage 2 JSN-SR04T 25 cm blind zone and 1 kΩ / 2 kΩ voltage divider). The earlier minimal pair (`firmware/bahawatch_esp32.ino`, `firmware/wokwi_diagram.json`) remains for reference.
+Gate: `diagram.json` is valid JSON and all GPIO pins match `sketch.ino` 1-to-1; code inspection confirms Fix #1 (rate `0.0` on first valid upload after boot and after any sensor fault; baseline cleared on fault; elapsed-ms formula) and Fix #3 local hold (WARNING/DANGER LED+buzzer stays active when `sensor_ok=false`; fault pattern only when last valid stage was NORMAL/WATCH). End-to-end Wokwi run prints `[UPLOAD] HTTP 200` against the EC2 backend. ✅ DONE
 
 ---
 
